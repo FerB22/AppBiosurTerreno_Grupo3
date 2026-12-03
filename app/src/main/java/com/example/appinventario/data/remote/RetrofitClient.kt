@@ -51,4 +51,8 @@ object RetrofitClient {
     val climaApi: ClimaApiService by lazy {
         crearRetrofit(URL_OPEN_METEO).create(ClimaApiService::class.java)
     }
+
+    val servicioApi: ServicioApiService by lazy {
+        crearRetrofit(URL_MS_SERVICIOS).create(ServicioApiService::class.java)
+    }
 }

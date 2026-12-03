@@ -266,4 +266,14 @@ class ServicioViewModel(
             onSuccess()
         }
     }
+
+    init {
+            sincronizarServicios()
+        }
+
+        fun sincronizarServicios() {
+            viewModelScope.launch {
+                repository.sincronizarDesdeBackend()
+            }
+        }    
 }
