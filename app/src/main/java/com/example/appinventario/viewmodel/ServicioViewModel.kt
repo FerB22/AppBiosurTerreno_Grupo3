@@ -2,10 +2,12 @@ package com.example.appinventario.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.appinventario.model.CatalogoRecursosBiosur
 import com.example.appinventario.model.EstadoServicio
 import com.example.appinventario.model.ModoTema
 import com.example.appinventario.model.Servicio
 import com.example.appinventario.model.TipoServicio
+import com.example.appinventario.repository.ClimaRepository
 import com.example.appinventario.repository.ServicioRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,11 +24,14 @@ import java.util.Locale
  * Estado inmutable de la interfaz de registro de faenas en terreno.
  */
 data class FormularioUiState(
+    val cliente: String = "",
     val tipoServicio: TipoServicio = TipoServicio.FOSA_SEPTICA,
+    val estadoInicial: EstadoServicio = EstadoServicio.FINALIZADO,
     val descripcion: String = "",
     val errorDescripcion: String? = null,
     val horasTrabajadas: String = "",
     val errorHoras: String? = null,
+    val recursosSeleccionados: Set<String> = emptySet(),
     val costoMateriales: String = "35000",
     val errorCostoMateriales: String? = null,
     val supervisor: String = "Fernando Barra Muñoz",
@@ -41,7 +46,39 @@ data class FormularioUiState(
 /**
  * ViewModel desacoplado con persistencia fuera de línea integrada mediante Room.
  */
-class ServicioViewModel(private val repository: ServicioRepository) : ViewModel() {
+class ServicioViewModel(
+    private val repository: ServicioRepository,
+    private val climaRepository: ClimaRepository? = null
+) : ViewModel() {
+
+    companion object {
+        // Coordenadas por defecto (Nacimiento, Biobío) cuando aún no hay una faena con GPS registrado
+        const val LATITUD_DEFECTO = -37.5021
+        const val LONGITUD_DEFECTO = -72.6732
+    }
+
+    // Clima en terreno obtenido desde la API externa pública (Open-Meteo)
+    private val _clima = MutableStateFlow<ClimaUiState>(ClimaUiState.Cargando)
+    val clima: StateFlow<ClimaUiState> = _clima.asStateFlow()
+
+    fun cargarClima(latitud: Double? = null, longitud: Double? = null) {
+        val repo = climaRepository
+        if (repo == null) {
+            _clima.value = ClimaUiState.Error("Servicio de clima no disponible")
+            return
+        }
+        _clima.value = ClimaUiState.Cargando
+        viewModelScope.launch {
+            repo.obtenerClima(latitud ?: LATITUD_DEFECTO, longitud ?: LONGITUD_DEFECTO).fold(
+                onSuccess = { c ->
+                    _clima.value = ClimaUiState.Disponible(c.temperaturaC, c.vientoKmH, c.descripcion)
+                },
+                onFailure = {
+                    _clima.value = ClimaUiState.Error("Sin conexión con el servicio de clima")
+                }
+            )
+        }
+    }
 
     // Modo de tema visual
     private val _modoTema = MutableStateFlow(ModoTema.SISTEMA)
@@ -60,6 +97,28 @@ class ServicioViewModel(private val repository: ServicioRepository) : ViewModel(
 
     fun onModoTemaChange(nuevoModo: ModoTema) {
         _modoTema.update { nuevoModo }
+    }
+
+    fun onClienteChange(nuevoCliente: String) {
+        _formularioState.update { it.copy(cliente = nuevoCliente) }
+    }
+
+    fun onEstadoInicialChange(nuevoEstado: EstadoServicio) {
+        _formularioState.update { it.copy(estadoInicial = nuevoEstado) }
+    }
+
+    fun onToggleRecurso(recursoId: String) {
+        val actuales = _formularioState.value.recursosSeleccionados
+        val actualizados = if (recursoId in actuales) actuales - recursoId else actuales + recursoId
+        val totalRecursos = CatalogoRecursosBiosur.calcularTotal(actualizados).toLong().toString()
+        _formularioState.update { state ->
+            val updated = state.copy(
+                recursosSeleccionados = actualizados,
+                costoMateriales = totalRecursos,
+                errorCostoMateriales = null
+            )
+            updated.copy(isFormValido = calcularValidez(updated))
+        }
     }
 
     fun onTipoServicioChange(nuevoTipo: TipoServicio) {
@@ -163,6 +222,13 @@ class ServicioViewModel(private val repository: ServicioRepository) : ViewModel(
             val valorHora = 35000.0 // 35 000 CLP/h tarifa base técnica
             val costoTotal = (horas * valorHora) + costoMat
 
+            val prefijoCliente = if (current.cliente.isNotBlank()) "[Cliente: ${current.cliente.trim()}] " else ""
+            val nombresRecursos = CatalogoRecursosBiosur.recursos
+                .filter { it.id in current.recursosSeleccionados }
+                .joinToString(", ") { it.nombre }
+            val sufijoRecursos = if (nombresRecursos.isNotBlank()) " · Recursos: $nombresRecursos" else ""
+            val descripcionFinal = "$prefijoCliente${current.descripcion.trim()}$sufijoRecursos"
+
             val nuevoServicio = Servicio(
                 id = 0, // Room auto-generará la clave primaria al insertar
                 fecha = fechaActual,
@@ -170,14 +236,14 @@ class ServicioViewModel(private val repository: ServicioRepository) : ViewModel(
                 horaTermino = horaActual,
                 supervisor = current.supervisor,
                 tipoServicio = current.tipoServicio,
-                descripcion = current.descripcion.trim(),
+                descripcion = descripcionFinal,
                 horasTrabajadas = horas,
                 costoEstimado = costoTotal,
                 latitud = current.latitud,
                 longitud = current.longitud,
                 fotoAntesUri = current.fotoAntesUri,
                 fotoDespuesUri = current.fotoDespuesUri,
-                estado = EstadoServicio.FINALIZADO
+                estado = current.estadoInicial
             )
 
             // Inserción en la base de datos persistente mediante el repositorio
@@ -186,4 +252,28 @@ class ServicioViewModel(private val repository: ServicioRepository) : ViewModel(
             onSuccess()
         }
     }
+
+    fun actualizarEstadoServicio(servicio: Servicio, nuevoEstado: EstadoServicio) {
+        if (servicio.estado == nuevoEstado) return
+        viewModelScope.launch {
+            repository.actualizarServicio(servicio.copy(estado = nuevoEstado))
+        }
+    }
+
+    fun eliminarServicio(servicio: Servicio, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.eliminarServicio(servicio)
+            onSuccess()
+        }
+    }
+
+    init {
+            sincronizarServicios()
+        }
+
+        fun sincronizarServicios() {
+            viewModelScope.launch {
+                repository.sincronizarDesdeBackend()
+            }
+        }    
 }
