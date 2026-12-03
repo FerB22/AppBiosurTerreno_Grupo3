@@ -2,36 +2,62 @@
 
 Aplicación móvil nativa Android desarrollada para la empresa **Biosur SpA**, especializada en servicios sanitarios industriales, mantenimiento de plantas elevadoras de aguas servidas (PEAS), limpieza de fosas sépticas y atención de contingencias sanitarias en la Región del Biobío.
 
-Proyecto correspondiente a la asignatura **DSY1105 – Desarrollo de Aplicaciones Móviles** (Duoc UC, Experiencia 2 y Experiencia 3 / Evaluación Parcial 4).
+Proyecto correspondiente a la asignatura **DSY1105 – Desarrollo de Aplicaciones Móviles** (Duoc UC, Experiencia 2 y Experiencia 3 / Evaluación Parcial 4 y 5).
 Repositorio del *backend* en Spring Boot: [BiosurTerreno_Backend_Grupo3](https://github.com/FerB22/BiosurTerreno_Backend_Grupo3).
 
 ---
 
-## Integrantes del equipo
+## Integrantes del equipo (Grupo 3)
 
-* **Fernando Barra Muñoz** (Diseño de interfaz en Jetpack Compose, navegación adaptativa, validaciones de seguridad, recursos nativos de hardware y temas visuales).
-* **Esteban Medina** (Arquitectura de persistencia local fuera de línea con Room Database, DAO y repositorios).
+* **Fernando Barra Muñoz (`FerB22`):** diseño de interfaz en Jetpack Compose (Material 3), navegación adaptativa, validaciones de seguridad (*Default Deny* / *Least Privilege*), recursos nativos de hardware (cámara, GPS y generación de informe PDF), microservicio `ms-usuarios`, integración con API externa Open-Meteo, batería de pruebas unitarias y firmado del APK.
+* **Esteban Medina (`estmedinat`):** persistencia local con Room Database (DAO y repositorio), desarrollo del microservicio `ms-servicios` en Spring Boot e integración remota CRUD (`ServicioApiService`) entre la aplicación móvil y `ms-servicios`.
 
 ---
 
-## Arquitectura y tecnologías aplicadas
+## Funcionalidades implementadas
 
-* **Lenguaje:** Kotlin 2.0+ (orientado a inmutabilidad y corrutinas).
-* **Interfaz de usuario:** Jetpack Compose con directrices de **Material 3**.
-* **Patrón de diseño:** **MVVM** (Model-View-ViewModel) con gestión de estado reactivo mediante `StateFlow`.
-* **Diseño adaptativo:** Soporte dinámico para pantallas compactas (teléfonos) mediante `NavigationBar` inferior y pantallas extendidas (tabletas/horizontal) mediante `NavigationRail` evaluado con `WindowSizeClass`.
-* **Apariencia visual:** Selector de 3 modos de contraste (Claro, Según sistema y Oscuro) gestionado en el ViewModel y redibujado dinámicamente en `AppInventarioTheme`.
-* **Seguridad institucional:** Modelo de inicio de sesión con políticas de **denegación por defecto** (*Default Deny*) y **menor privilegio** (*Least Privilege*) validado en `AuthSecurityValidator`.
+* **Lenguaje y arquitectura:** Kotlin 2.0+ con **Jetpack Compose (Material 3)** bajo patrón **MVVM** (Model-View-ViewModel) y gestión reactiva mediante `StateFlow`.
+* **Diseño adaptativo y tema visual:** soporte para pantallas compactas (`NavigationBar`) y extendidas (`NavigationRail` con `WindowSizeClass`), más selector de 3 modos de contraste (Claro, Según sistema y Oscuro) persistido con DataStore.
+* **Seguridad institucional:** inicio de sesión con validación de dominio corporativo (`@biosur.cl` / `@administracion.biosur.cl`) mediante `AuthSecurityValidator`, conectado a `ms-usuarios` con respaldo fuera de línea (*offline-first*).
+* **Gestión CRUD de faenas en terreno:** registro de órdenes (programadas o ejecutadas), búsqueda y métricas KPI en `HomeScreen`, catálogo tarifario de recursos (`RecursoTarifario.kt`) con cálculo automático de costos, cambio de estado operativo y eliminación con diálogo de confirmación.
 * **Recursos nativos de hardware:**
-  1. **Cámara fotográfica:** Integración con contrato nativo `ActivityResultContracts.TakePicture()`, proveedor de archivos seguro `FileProvider` (`androidx.core.content.FileProvider`), captura pericial dual («Foto antes» y «Foto después»), submuestreo seguro contra desbordamiento de memoria (`inSampleSize`) y visualizador modal de imagen completa.
-  2. **Georreferenciación satelital (GPS):** API oficial de Google Play Services (`FusedLocationProviderClient`) con arquitectura de adquisición híbrida (lectura de caché `lastLocation`, adquisición activa satelital `getCurrentLocation` de alta precisión y respaldo operativo defensivo para interiores).
-* **Animaciones funcionales:** Desvanecimiento suave en mensajes de validación (`AnimatedVisibility` con `fadeIn`/`fadeOut`), animaciones cromáticas con `animateColorAsState` en el selector de tema y despliegue animado del catálogo de faenas sanitarias (`expandVertically`/`shrinkVertically`).
+  1. **Cámara fotográfica:** captura pericial dual («Foto antes» y «Foto después») con `ActivityResultContracts.TakePicture()`, `FileProvider` y visor a pantalla completa.
+  2. **Georreferenciación satelital (GPS):** `FusedLocationProviderClient` con lectura híbrida y respaldo defensivo para interiores.
+  3. **Exportación de informe PDF:** generación nativa de reportes técnicos con las fotografías capturadas mediante `PdfInformeUtil.kt` y compartición segura con `FileProvider`.
+* **Consumo de API externa (Open-Meteo):** tarjeta meteorológica en tiempo real integrada en `HomeScreen` con las coordenadas de la faena, sin interferir con los microservicios propios.
+* **Pruebas unitarias (JUnit 4 + MockK + Coroutines Test):** **65 pruebas unitarias aprobadas (`0` fallos)** distribuidas en `AuthSecurityValidatorTest`, `AuthViewModelTest`, `ServicioViewModelTest`, `ServicioRepositoryTest` (Room + `ServicioApiService`), `UsuarioRemoteRepositoryTest` y `ClimaRepositoryTest`.
 
-* **Red y consumo de servicios REST (Retrofit + Gson):**
-  * **Microservicio de usuarios (`ms-usuarios`, puerto `8082`):** `POST /api/usuarios/login` y `GET /api/usuarios` conectados desde `UsuarioRemoteRepository` y `AuthViewModel` con respaldo local fuera de línea (*offline-first*).
-  * **Microservicio de servicios (`ms-servicios`, puerto `8081`):** `GET/POST/PUT/DELETE /api/servicios` en Spring Boot con persistencia H2.
-  * **API externa pública (Open-Meteo):** Consulta meteorológica en tiempo real (`GET https://api.open-meteo.com/v1/forecast`) integrada en `ClimaRepository` y desplegada en `HomeScreen` utilizando las coordenadas GPS de la faena sin interferir con los microservicios propios.
-* **Pruebas unitarias (JUnit 4 + MockK + Coroutines Test):** Batería de **56 pruebas** cubriendo validación de seguridad, `AuthViewModel`, `ServicioViewModel`, `ServicioRepository`, `UsuarioRemoteRepository` y `ClimaRepository`.
+---
+
+## Endpoints utilizados
+
+### 1. Microservicio propio `ms-usuarios` (Spring Boot — puerto `8082`)
+Base URL: `http://10.0.2.2:8082/` (emulador) o `http://localhost:8082/` (teléfono físico con `adb reverse`).
+
+| Método | Endpoint | Uso en la aplicación |
+| :--- | :--- | :--- |
+| `POST` | `/api/usuarios/login` | Autenticación corporativa y registro/validación de rol (`AuthViewModel` / `UsuarioRemoteRepository`). |
+| `GET` | `/api/usuarios` | Listado de usuarios corporativos registrados. |
+| `GET` | `/api/usuarios/{email}` | Consulta de perfil por correo electrónico. |
+| `POST` | `/api/usuarios` | Creación o actualización de usuarios corporativos. |
+| `DELETE` | `/api/usuarios/{email}` | Eliminación de usuario. |
+
+### 2. Microservicio propio `ms-servicios` (Spring Boot — puerto `8081`)
+Base URL: `http://10.0.2.2:8081/` (emulador) o `http://localhost:8081/` (teléfono físico con `adb reverse`).
+
+| Método | Endpoint | Uso en la aplicación |
+| :--- | :--- | :--- |
+| `GET` | `/api/servicios` | Sincronización inicial de faenas hacia Room (`ServicioRepository.sincronizarDesdeBackend`). |
+| `POST` | `/api/servicios` | Registro de nueva orden de servicio desde `RegistroServicioScreen`. |
+| `PUT` | `/api/servicios/{id}` | Actualización del estado operativo de la faena desde `DetalleServicioScreen`. |
+| `DELETE` | `/api/servicios/{id}` | Eliminación de la faena desde `DetalleServicioScreen`. |
+
+### 3. API externa pública: Open-Meteo
+Base URL: `https://api.open-meteo.com/` (sin clave de API).
+
+| Método | Endpoint | Uso en la aplicación |
+| :--- | :--- | :--- |
+| `GET` | `/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,wind_speed_10m,weather_code` | Consulta del clima actual en terreno (`ClimaApiService` / `ClimaRepository`) mostrada en `HomeScreen`. |
 
 ---
 
@@ -39,56 +65,65 @@ Repositorio del *backend* en Spring Boot: [BiosurTerreno_Backend_Grupo3](https:/
 
 ```text
 com.example.appinventario
-├── data/remote/            # Cliente RetrofitClient, UsuarioApiService y ClimaApiService
-├── model/                  # Entidades Room e inmutables (Servicio, Usuario, ModoTema, Screen)
-├── repository/             # Repositorios locales (Room) y remotos (UsuarioRemoteRepository, ClimaRepository)
+├── data/remote/            # RetrofitClient, UsuarioApiService, ServicioApiService y ClimaApiService
+├── model/                  # Entidades Room y dominio (Servicio, Usuario, ModoTema, RecursoTarifario, Screen, AppDatabase)
+├── repository/             # ServicioDao, ServicioRepository, UsuarioRemoteRepository y ClimaRepository
 ├── ui/
 │   ├── navigation/         # Grafo de navegación Compose adaptativo (BiosurNavGraph)
-│   ├── screens/            # Pantallas (LoginScreen, HomeScreen, RegistroServicioScreen, DetalleServicioScreen, ConfiguracionScreen)
-│   └── theme/              # Tokens de diseño Material 3 (Color, Theme, Type)
-├── util/                   # Utilidades (CameraUtil, AuthSecurityValidator, ClimaUtil, UserPreferencesManager)
-└── viewmodel/              # Lógica de negocio y gestión de estado (ServicioViewModel, AuthViewModel, ClimaUiState)
+│   ├── screens/            # LoginScreen, HomeScreen, RegistroServicioScreen, DetalleServicioScreen, ConfiguracionScreen
+│   └── theme/              # Tokens Material 3 (Color, Theme, Type)
+├── util/                   # AuthSecurityValidator, CameraUtil, ClimaUtil, PdfInformeUtil, UserPreferencesManager
+└── viewmodel/              # ServicioViewModel, AuthViewModel, AppViewModelFactory y ClimaUiState
 ```
 
 ---
 
-## Instrucciones de compilación y ejecución
+## Pasos para ejecutar
 
 ### Prerrequisitos
-* Android Studio Ladybug (o superior).
-* Android SDK Platform 34+ / JDK 21.
-* Dispositivo físico Android (con depuración USB activada) o emulador Android 14+ (API 34).
+* Android Studio Ladybug o superior, JDK 21 y Android SDK Platform 35.
+* Emulador Android (API 34+) o dispositivo físico con depuración USB activada.
 
-### 1. Compilación de depuración (Debug)
+### 1. Iniciar el *backend* local (Spring Boot)
+En el repositorio [`BiosurTerreno_Backend_Grupo3`](https://github.com/FerB22/BiosurTerreno_Backend_Grupo3), arrancar ambos microservicios (cada uno expone Swagger en `/swagger-ui.html`):
 ```powershell
-./gradlew assembleDebug --no-daemon
+# Terminal 1 — ms-usuarios (puerto 8082)
+cd ms-usuarios
+java -jar target\ms-usuarios-0.0.1-SNAPSHOT.jar
+
+# Terminal 2 — ms-servicios (puerto 8081)
+cd ms-servicios
+java -jar target\ms-servicios-0.0.1-SNAPSHOT.jar
+```
+Si se utiliza un teléfono físico por USB, enlazar los puertos locales:
+```powershell
+adb reverse tcp:8082 tcp:8082
+adb reverse tcp:8081 tcp:8081
 ```
 
-Instalación mediante ADB:
-```powershell
-adb install -r "app/build/outputs/apk/debug/app-debug.apk"
-```
-
-### 2. Compilación de producción firmada (Release)
-El proyecto incluye configuración de firmado oficial con el almacén de claves institucional [`app/biosur-release.jks`](app/biosur-release.jks):
-```powershell
-./gradlew assembleRelease --no-daemon
-```
-
-Instalación mediante ADB:
-```powershell
-adb install -r "app/build/outputs/apk/release/app-release.apk"
-```
-
-### 3. Conexión con el *backend* local (Spring Boot)
-1. En [`BiosurTerreno_Backend_Grupo3`](https://github.com/FerB22/BiosurTerreno_Backend_Grupo3), iniciar `ms-usuarios` (`8082`) y `ms-servicios` (`8081`) con `.\mvnw.cmd spring-boot:run`.
-2. En emulador Android, la aplicación apunta automáticamente a `http://10.0.2.2:8082/` y `8081/`. En teléfono físico por USB, ejecutar:
-   ```powershell
-   adb reverse tcp:8082 tcp:8082
-   adb reverse tcp:8081 tcp:8081
-   ```
-
-### 4. Ejecución de pruebas unitarias
+### 2. Ejecutar pruebas unitarias
 ```powershell
 ./gradlew testDebugUnitTest
 ```
+
+### 3. Compilar e instalar el APK firmado de producción
+```powershell
+./gradlew assembleRelease
+adb install -r "release/app-release.apk"
+```
+
+---
+
+## APK firmado y almacén de claves (`.jks`)
+
+* **APK firmado disponible en el repositorio:** [`release/app-release.apk`](release/app-release.apk) (`10,01 MB`).
+* **Almacén de claves (keystore):** [`app/biosur-release.jks`](app/biosur-release.jks) (alias `biosur`), configurado en [`app/build.gradle.kts`](app/build.gradle.kts) mediante el bloque `signingConfigs.create("release")`.
+
+![Verificación criptográfica del APK firmado y keystore](docs/evidencia_apk_jks.png)
+
+---
+
+## Planificación colaborativa (GitHub y Jira)
+
+* **Control de versiones (GitHub):** trabajo coordinado en [`AppBiosurTerreno_Grupo3`](https://github.com/FerB22/AppBiosurTerreno_Grupo3) y [`BiosurTerreno_Backend_Grupo3`](https://github.com/FerB22/BiosurTerreno_Backend_Grupo3) mediante ramas dedicadas (`main` y rama de integración `Esteban`) con *commits* diferenciados por integrante.
+* **Gestión de tareas (Jira):** planificación distribuida de historias y tareas técnicas para la Experiencia 3 cubriendo diseño de microservicios (`ms-usuarios` y `ms-servicios`), integración Retrofit + Open-Meteo, pruebas unitarias con MockK, generación de APK firmado y preparación de la defensa.
