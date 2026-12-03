@@ -127,3 +127,5 @@ adb install -r "release/app-release.apk"
 
 * **Control de versiones (GitHub):** trabajo coordinado en [`AppBiosurTerreno_Grupo3`](https://github.com/FerB22/AppBiosurTerreno_Grupo3) y [`BiosurTerreno_Backend_Grupo3`](https://github.com/FerB22/BiosurTerreno_Backend_Grupo3) mediante ramas dedicadas (`main` y rama de integración `Esteban`) con *commits* diferenciados por integrante.
 * **Gestión de tareas (Jira):** planificación distribuida de historias y tareas técnicas para la Experiencia 3 cubriendo diseño de microservicios (`ms-usuarios` y `ms-servicios`), integración Retrofit + Open-Meteo, pruebas unitarias con MockK, generación de APK firmado y preparación de la defensa.
+
+![Tablero Jira con planificación distribuida](docs/evidencia_jira.png)
