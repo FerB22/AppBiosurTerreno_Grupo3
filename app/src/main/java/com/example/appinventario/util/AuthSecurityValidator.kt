@@ -18,9 +18,11 @@ sealed class ValidacionCredencialesResult {
  */
 object AuthSecurityValidator {
 
-    // Lista blanca estricta e inmutable de dominios corporativos autorizados
+    // Lista blanca estricta e inmutable de dominios corporativos autorizados (4 roles)
     val DOMINIOS_PERMITIDOS: Set<String> = setOf(
+        "operario.biosur.cl",
         "biosur.cl",
+        "operaciones.biosur.cl",
         "administracion.biosur.cl"
     )
 
@@ -63,7 +65,9 @@ object AuthSecurityValidator {
 
         // Asignación de rol por Menor Privilegio (Least Privilege)
         val rolAsignado = when (dominio) {
+            "operario.biosur.cl" -> RolUsuario.OPERARIO_TERRENO
             "biosur.cl" -> RolUsuario.SUPERVISOR_TERRENO
+            "operaciones.biosur.cl" -> RolUsuario.JEFE_OPERACIONES
             "administracion.biosur.cl" -> RolUsuario.ADMINISTRADOR
             else -> return ValidacionCredencialesResult.Denegado("Dominio no mapeado a ningún privilegio operativo.")
         }

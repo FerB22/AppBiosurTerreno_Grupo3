@@ -35,6 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
@@ -45,7 +46,9 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -63,6 +66,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -85,6 +89,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.example.appinventario.model.CatalogoRecursosBiosur
 import com.example.appinventario.model.EstadoServicio
+import com.example.appinventario.model.RolUsuario
 import com.example.appinventario.model.TipoServicio
 import com.example.appinventario.util.CameraUtil
 import com.example.appinventario.viewmodel.FormularioUiState
@@ -105,12 +110,17 @@ fun RegistroServicioScreen(
     viewModel: ServicioViewModel,
     onVolverClick: () -> Unit,
     onGuardadoExitoso: () -> Unit,
+    tiposPersonalizados: List<String> = emptyList(),
+    rolUsuario: RolUsuario = RolUsuario.ADMINISTRADOR,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
 
     var dropdownExpanded by remember { mutableStateOf(false) }
+    var mostrarDialogoNuevoTipo by remember { mutableStateOf(false) }
+    var nuevoTipoTexto by remember { mutableStateOf("") }
+    var errorNuevoTipo by remember { mutableStateOf<String?>(null) }
     var tempUriCamara by remember { mutableStateOf<Uri?>(null) }
     var tipoFotoEnCaptura by remember { mutableStateOf<String?>(null) } // "ANTES" o "DESPUES"
     var fotoModalUri by remember { mutableStateOf<String?>(null) }
@@ -242,8 +252,36 @@ fun RegistroServicioScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 1. Selector tipo de faena personalizado con ancho idéntico al campo
+            // 1. Botón verde superior para añadir nuevos tipos de faena sanitaria + selector desplegable
             Column(modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = {
+                        nuevoTipoTexto = ""
+                        errorNuevoTipo = null
+                        mostrarDialogoNuevoTipo = true
+                    },
+                    enabled = rolUsuario.puedeGestionarTiposFaena,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF16A34A),
+                        contentColor = Color.White
+                    )
+                ) {
+                    Icon(imageVector = Icons.Default.Add, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (rolUsuario.puedeGestionarTiposFaena) {
+                            "Añadir tipo de faena"
+                        } else {
+                            "Añadir tipo de faena (solo Jefe de operaciones / Admin)"
+                        },
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
                 val (iconoActual, _, colorActual) = when (uiState.tipoServicio) {
                     TipoServicio.FOSA_SEPTICA -> Triple(Icons.Default.Info, "Succión de lodos, desagote y sanitizado", MaterialTheme.colorScheme.primary)
                     TipoServicio.PLANTA_ELEVADORA -> Triple(Icons.Default.Settings, "Mantenimiento electromecánico de bombas", MaterialTheme.colorScheme.secondary)
@@ -253,7 +291,7 @@ fun RegistroServicioScreen(
 
                 Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedTextField(
-                        value = uiState.tipoServicio.etiqueta,
+                        value = uiState.tipoPersonalizadoSeleccionado ?: uiState.tipoServicio.etiqueta,
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Tipo de faena sanitaria") },
@@ -371,7 +409,61 @@ fun RegistroServicioScreen(
                                     }
                                 }
 
-                                if (index < TipoServicio.entries.size - 1) {
+                                if (index < TipoServicio.entries.size - 1 || tiposPersonalizados.isNotEmpty()) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(horizontal = 14.dp),
+                                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                                    )
+                                }
+                            }
+
+                            // Tipos de faena sanitaria personalizados añadidos por el usuario
+                            tiposPersonalizados.forEachIndexed { idx, nombrePersonalizado ->
+                                val isSelected = uiState.tipoPersonalizadoSeleccionado == nombrePersonalizado
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            viewModel.onTipoPersonalizadoChange(nombrePersonalizado)
+                                            dropdownExpanded = false
+                                        }
+                                        .background(
+                                            if (isSelected) Color(0xFF16A34A).copy(alpha = 0.12f)
+                                            else Color.Transparent
+                                        )
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = null,
+                                        tint = Color(0xFF16A34A),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = nombrePersonalizado,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                            color = if (isSelected) Color(0xFF16A34A) else MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "Tipo personalizado de faena sanitaria",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Default.CheckCircle,
+                                            contentDescription = "Seleccionado",
+                                            tint = Color(0xFF16A34A),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                                if (idx < tiposPersonalizados.size - 1) {
                                     HorizontalDivider(
                                         modifier = Modifier.padding(horizontal = 14.dp),
                                         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
@@ -381,6 +473,60 @@ fun RegistroServicioScreen(
                         }
                     }
                 }
+            }
+
+            if (mostrarDialogoNuevoTipo) {
+                AlertDialog(
+                    onDismissRequest = { mostrarDialogoNuevoTipo = false },
+                    title = { Text("Añadir tipo de faena sanitaria") },
+                    text = {
+                        Column {
+                            OutlinedTextField(
+                                value = nuevoTipoTexto,
+                                onValueChange = {
+                                    nuevoTipoTexto = it
+                                    errorNuevoTipo = null
+                                },
+                                label = { Text("Nombre del tipo de faena") },
+                                placeholder = { Text("Ej.: Inspección de cámara") },
+                                isError = errorNuevoTipo != null,
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            if (errorNuevoTipo != null) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = errorNuevoTipo!!,
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                val err = viewModel.agregarTipoFaenaPersonalizado(nuevoTipoTexto)
+                                if (err == null) {
+                                    mostrarDialogoNuevoTipo = false
+                                } else {
+                                    errorNuevoTipo = err
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF16A34A),
+                                contentColor = Color.White
+                            )
+                        ) {
+                            Text("Guardar")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { mostrarDialogoNuevoTipo = false }) {
+                            Text("Cancelar")
+                        }
+                    }
+                )
             }
 
             // 1b. Datos del cliente y tipo de flujo (Programación vs. Cierre en terreno)

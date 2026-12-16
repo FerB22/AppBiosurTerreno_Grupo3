@@ -44,6 +44,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.appinventario.model.RolUsuario
 import com.example.appinventario.model.Screen
 import com.example.appinventario.ui.screens.ConfiguracionScreen
 import com.example.appinventario.ui.screens.DetalleServicioScreen
@@ -241,6 +242,8 @@ fun BiosurNavHost(
     val formularioUiState by viewModel.formularioState.collectAsState()
     val loginUiState by authViewModel.uiState.collectAsState()
     val clima by viewModel.clima.collectAsState()
+    val tiposPersonalizados by viewModel.tiposFaenaPersonalizados.collectAsState()
+    val rolActivo = loginUiState.usuarioAutenticado?.rol ?: RolUsuario.SUPERVISOR_TERRENO
 
     NavHost(
         navController = navController,
@@ -274,6 +277,7 @@ fun BiosurNavHost(
             HomeScreen(
                 servicios = servicios,
                 clima = clima,
+                tiposPersonalizados = tiposPersonalizados,
                 onReintentarClima = { viewModel.cargarClima() },
                 onServicioClick = { id ->
                     navController.navigate(Screen.Detalle.createRoute(id))
@@ -289,6 +293,8 @@ fun BiosurNavHost(
             RegistroServicioScreen(
                 uiState = formularioUiState,
                 viewModel = viewModel,
+                tiposPersonalizados = tiposPersonalizados,
+                rolUsuario = rolActivo,
                 onVolverClick = {
                     navController.popBackStack()
                 },
@@ -310,6 +316,7 @@ fun BiosurNavHost(
 
             DetalleServicioScreen(
                 servicio = servicio,
+                rolUsuario = rolActivo,
                 onVolverClick = {
                     navController.popBackStack()
                 },

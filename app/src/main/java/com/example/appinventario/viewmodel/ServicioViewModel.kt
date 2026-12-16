@@ -9,6 +9,7 @@ import com.example.appinventario.model.Servicio
 import com.example.appinventario.model.TipoServicio
 import com.example.appinventario.repository.ClimaRepository
 import com.example.appinventario.repository.ServicioRepository
+import com.example.appinventario.util.UserPreferencesManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +27,7 @@ import java.util.Locale
 data class FormularioUiState(
     val cliente: String = "",
     val tipoServicio: TipoServicio = TipoServicio.FOSA_SEPTICA,
+    val tipoPersonalizadoSeleccionado: String? = null,
     val estadoInicial: EstadoServicio = EstadoServicio.FINALIZADO,
     val descripcion: String = "",
     val errorDescripcion: String? = null,
@@ -48,7 +50,8 @@ data class FormularioUiState(
  */
 class ServicioViewModel(
     private val repository: ServicioRepository,
-    private val climaRepository: ClimaRepository? = null
+    private val climaRepository: ClimaRepository? = null,
+    private val preferencesManager: UserPreferencesManager? = null
 ) : ViewModel() {
 
     companion object {
@@ -121,8 +124,53 @@ class ServicioViewModel(
         }
     }
 
+    // Tipos de faena sanitaria personalizados (DataStore + respaldo en memoria para pruebas)
+    private val _tiposPersonalizadosLocales = MutableStateFlow<List<String>>(emptyList())
+    val tiposFaenaPersonalizados: StateFlow<List<String>> = (
+        preferencesManager?.tiposFaenaPersonalizados ?: _tiposPersonalizadosLocales
+    ).stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
+    )
+
     fun onTipoServicioChange(nuevoTipo: TipoServicio) {
-        _formularioState.update { it.copy(tipoServicio = nuevoTipo) }
+        _formularioState.update { it.copy(tipoServicio = nuevoTipo, tipoPersonalizadoSeleccionado = null) }
+    }
+
+    fun onTipoPersonalizadoChange(nombrePersonalizado: String?) {
+        _formularioState.update { it.copy(tipoPersonalizadoSeleccionado = nombrePersonalizado) }
+    }
+
+    /**
+     * Valida y guarda un nuevo tipo de faena sanitaria personalizado.
+     * Retorna un mensaje de error si es inválido o duplicado, o null si fue guardado con éxito.
+     */
+    fun agregarTipoFaenaPersonalizado(nombreRaw: String): String? {
+        val limpio = nombreRaw.trim()
+        if (limpio.isBlank()) {
+            return "Ingrese el nombre del nuevo tipo de faena"
+        }
+        if (limpio.length < 3) {
+            return "El nombre debe tener al menos 3 caracteres"
+        }
+        val existeEnBase = TipoServicio.entries.any { it.etiqueta.equals(limpio, ignoreCase = true) }
+        val existeEnPersonalizados = tiposFaenaPersonalizados.value.any { it.equals(limpio, ignoreCase = true) } ||
+            _tiposPersonalizadosLocales.value.any { it.equals(limpio, ignoreCase = true) }
+        if (existeEnBase || existeEnPersonalizados) {
+            return "Ese tipo de faena sanitaria ya existe"
+        }
+
+        _tiposPersonalizadosLocales.update { (it + limpio).distinct().sorted() }
+        _formularioState.update { it.copy(tipoPersonalizadoSeleccionado = limpio) }
+        viewModelScope.launch {
+            try {
+                preferencesManager?.agregarTipoFaenaPersonalizado(limpio)
+            } catch (_: Exception) {
+                // Respaldo en memoria activo si DataStore no está disponible
+            }
+        }
+        return null
     }
 
     fun onDescripcionChange(nuevaDescripcion: String) {
@@ -222,12 +270,15 @@ class ServicioViewModel(
             val valorHora = 35000.0 // 35 000 CLP/h tarifa base técnica
             val costoTotal = (horas * valorHora) + costoMat
 
+            val prefijoTipo = current.tipoPersonalizadoSeleccionado
+                ?.takeIf { it.isNotBlank() }
+                ?.let { "[Tipo: ${it.trim()}] " } ?: ""
             val prefijoCliente = if (current.cliente.isNotBlank()) "[Cliente: ${current.cliente.trim()}] " else ""
             val nombresRecursos = CatalogoRecursosBiosur.recursos
                 .filter { it.id in current.recursosSeleccionados }
                 .joinToString(", ") { it.nombre }
             val sufijoRecursos = if (nombresRecursos.isNotBlank()) " · Recursos: $nombresRecursos" else ""
-            val descripcionFinal = "$prefijoCliente${current.descripcion.trim()}$sufijoRecursos"
+            val descripcionFinal = "$prefijoTipo$prefijoCliente${current.descripcion.trim()}$sufijoRecursos"
 
             val nuevoServicio = Servicio(
                 id = 0, // Room auto-generará la clave primaria al insertar
