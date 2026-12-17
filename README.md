@@ -27,7 +27,7 @@ Repositorio del *backend* en Spring Boot: [BiosurTerreno_Backend_Grupo3](https:/
   2. **Georreferenciación satelital (GPS):** `FusedLocationProviderClient` con lectura híbrida y respaldo defensivo para interiores.
   3. **Exportación de informe PDF:** generación nativa de reportes técnicos con las fotografías capturadas mediante `PdfInformeUtil.kt` y compartición segura con `FileProvider`.
 - **Consumo de API externa (Open-Meteo):** tarjeta meteorológica en tiempo real integrada en `HomeScreen` con las coordenadas de la faena, sin interferir con los microservicios propios.
-- **Pruebas unitarias (JUnit 4 + MockK + Coroutines Test):** **87 pruebas unitarias aprobadas (`0` fallos)** en la aplicación móvil distribuidas en `AuthSecurityValidatorTest`, `AuthViewModelTest`, `ServicioViewModelTest`, `ServicioRepositoryTest` (Room + `ServicioApiService`), `UsuarioRemoteRepositoryTest` y `ClimaRepositoryTest`, complementadas con **26 pruebas** de servicio y controlador en `ms-usuarios`.
+- **Pruebas unitarias (JUnit 4 + MockK + Coroutines Test):** **90 pruebas unitarias aprobadas (`0` fallos)** en la aplicación móvil distribuidas en `AuthSecurityValidatorTest`, `AuthViewModelTest`, `ServicioViewModelTest`, `ServicioRepositoryTest` (Room + `ServicioApiService`), `UsuarioRemoteRepositoryTest`, `ClimaRepositoryTest` y `EftNuevasFuncionalidadesTest`, complementadas con **26 pruebas** de servicio y controlador en `ms-usuarios`.
 
 ---
 
