@@ -44,6 +44,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.appinventario.model.RolUsuario
 import com.example.appinventario.model.Screen
 import com.example.appinventario.ui.screens.ConfiguracionScreen
 import com.example.appinventario.ui.screens.DetalleServicioScreen
@@ -52,6 +53,9 @@ import com.example.appinventario.ui.screens.LoginScreen
 import com.example.appinventario.ui.screens.RegistroServicioScreen
 import com.example.appinventario.viewmodel.AuthViewModel
 import com.example.appinventario.viewmodel.ServicioViewModel
+import com.example.appinventario.ui.screens.PerfilScreen
+import com.example.appinventario.ui.screens.RecuperarPasswordScreen
+import com.example.appinventario.ui.screens.RegistroUsuarioScreen
 
 data class DestinoNavegacion(
     val ruta: String,
@@ -240,33 +244,66 @@ fun BiosurNavHost(
     val servicios by viewModel.servicios.collectAsState()
     val formularioUiState by viewModel.formularioState.collectAsState()
     val loginUiState by authViewModel.uiState.collectAsState()
+    val registroUiState by authViewModel.registroState.collectAsState()
+    val recuperarUiState by authViewModel.recuperarState.collectAsState()
+    val perfilUiState by authViewModel.perfilState.collectAsState()
     val clima by viewModel.clima.collectAsState()
+    val tiposPersonalizados by viewModel.tiposFaenaPersonalizados.collectAsState()
+    val rolActivo = loginUiState.usuarioAutenticado?.rol ?: RolUsuario.SUPERVISOR_TERRENO
 
     NavHost(
         navController = navController,
         startDestination = Screen.Login.route,
         modifier = modifier
     ) {
-        // Pantalla 0: Acceso institucional (Inicio de sesión con Denegación por Defecto)
+        // Pantalla 0: Acceso institucional
         composable(Screen.Login.route) {
             LoginScreen(
                 uiState = loginUiState,
                 viewModel = authViewModel,
                 onLoginExitoso = {
-                    // Sincronizar el nombre y supervisor activo con base en el usuario autenticado
                     loginUiState.usuarioAutenticado?.let { user ->
                         viewModel.onSupervisorChange(user.nombre)
                     }
                     navController.navigate(Screen.Home.route) {
                         popUpTo(Screen.Login.route) { inclusive = true }
                     }
+                },
+                onIrARegistro = {
+                    navController.navigate(Screen.RegistroUsuario.route)
+                },
+                onIrARecuperarPassword = {
+                    navController.navigate(Screen.RecuperarPassword.route)
+                }
+            )
+        }
+
+        // Pantalla 0B: Registro de nuevo usuario corporativo
+        composable(Screen.RegistroUsuario.route) {
+            RegistroUsuarioScreen(
+                uiState = registroUiState,
+                viewModel = authViewModel,
+                onVolverClick = { navController.popBackStack() },
+                onRegistroCompletado = {
+                    navController.popBackStack(Screen.Login.route, inclusive = false)
+                }
+            )
+        }
+
+        // Pantalla 0C: Recuperación / restablecimiento de contraseña
+        composable(Screen.RecuperarPassword.route) {
+            RecuperarPasswordScreen(
+                uiState = recuperarUiState,
+                viewModel = authViewModel,
+                onVolverClick = { navController.popBackStack() },
+                onRecuperacionCompletada = {
+                    navController.popBackStack(Screen.Login.route, inclusive = false)
                 }
             )
         }
 
         // Pantalla 1: Historial de Órdenes
         composable(Screen.Home.route) {
-            // Consulta de la API externa de clima (usa el GPS de la última faena si existe)
             LaunchedEffect(Unit) {
                 val ultimaConGps = servicios.firstOrNull { it.latitud != null && it.longitud != null }
                 viewModel.cargarClima(ultimaConGps?.latitud, ultimaConGps?.longitud)
@@ -274,6 +311,7 @@ fun BiosurNavHost(
             HomeScreen(
                 servicios = servicios,
                 clima = clima,
+                tiposPersonalizados = tiposPersonalizados,
                 onReintentarClima = { viewModel.cargarClima() },
                 onServicioClick = { id ->
                     navController.navigate(Screen.Detalle.createRoute(id))
@@ -289,6 +327,8 @@ fun BiosurNavHost(
             RegistroServicioScreen(
                 uiState = formularioUiState,
                 viewModel = viewModel,
+                tiposPersonalizados = tiposPersonalizados,
+                rolUsuario = rolActivo,
                 onVolverClick = {
                     navController.popBackStack()
                 },
@@ -310,6 +350,7 @@ fun BiosurNavHost(
 
             DetalleServicioScreen(
                 servicio = servicio,
+                rolUsuario = rolActivo,
                 onVolverClick = {
                     navController.popBackStack()
                 },
@@ -339,11 +380,26 @@ fun BiosurNavHost(
                 onSupervisorGuardado = { nuevoSupervisor ->
                     viewModel.onSupervisorChange(nuevoSupervisor)
                 },
+                onEditarPerfil = {
+                    navController.navigate(Screen.Perfil.route)
+                },
                 onCerrarSesion = {
                     authViewModel.cerrarSesion()
                     navController.navigate(Screen.Login.route) {
                         popUpTo(0) { inclusive = true }
                     }
+                }
+            )
+        }
+
+        // Pantalla 5: Edición de perfil de cuenta
+        composable(Screen.Perfil.route) {
+            PerfilScreen(
+                uiState = perfilUiState,
+                viewModel = authViewModel,
+                onVolverClick = { navController.popBackStack() },
+                onNombreActualizado = { nuevoNombre ->
+                    viewModel.onSupervisorChange(nuevoNombre)
                 }
             )
         }

@@ -17,7 +17,11 @@ class AppViewModelFactory(
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         return when {
             modelClass.isAssignableFrom(ServicioViewModel::class.java) -> {
-                ServicioViewModel(servicioRepository, ClimaRepository(RetrofitClient.climaApi)) as T
+                ServicioViewModel(
+                    repository = servicioRepository,
+                    climaRepository = ClimaRepository(RetrofitClient.climaApi),
+                    preferencesManager = preferencesManager
+                ) as T
             }
             modelClass.isAssignableFrom(AuthViewModel::class.java) -> {
                 AuthViewModel(preferencesManager, UsuarioRemoteRepository(RetrofitClient.usuarioApi)) as T

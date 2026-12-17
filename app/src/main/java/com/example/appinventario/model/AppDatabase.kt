@@ -8,7 +8,7 @@ import androidx.room.TypeConverters
 import com.example.appinventario.repository.ServicioDao
 import com.example.appinventario.repository.UsuarioDao
 
-@Database(entities = [Servicio::class, Usuario::class], version = 1, exportSchema = false)
+@Database(entities = [Servicio::class, Usuario::class], version = 2, exportSchema = false)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
 
@@ -25,7 +25,9 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "biosur_database"
-                ).build()
+                )
+                    .fallbackToDestructiveMigration()
+                    .build()
                 INSTANCE = instance
                 instance
             }

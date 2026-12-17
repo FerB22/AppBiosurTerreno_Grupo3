@@ -1,10 +1,10 @@
 package com.example.appinventario.util
 
 import android.content.Context
-import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.appinventario.model.ModoTema
 import kotlinx.coroutines.flow.Flow
@@ -18,6 +18,7 @@ class UserPreferencesManager(private val context: Context) {
         private val CLAVE_MODO_TEMA = stringPreferencesKey("modo_tema")
         private val CLAVE_SESION_ACTIVA = booleanPreferencesKey("sesion_activa")
         private val CLAVE_EMAIL_USUARIO = stringPreferencesKey("email_usuario")
+        private val CLAVE_TIPOS_FAENA = stringSetPreferencesKey("tipos_faena_personalizados")
     }
 
     // Leer el modo de tema guardado
@@ -60,6 +61,21 @@ class UserPreferencesManager(private val context: Context) {
         context.dataStore.edit { preferences ->
             preferences[CLAVE_SESION_ACTIVA] = false
             preferences.remove(CLAVE_EMAIL_USUARIO)
+        }
+    }
+
+    // Leer los tipos de faena sanitaria personalizados añadidos por el usuario
+    val tiposFaenaPersonalizados: Flow<List<String>> = context.dataStore.data.map { preferences ->
+        (preferences[CLAVE_TIPOS_FAENA] ?: emptySet()).sorted()
+    }
+
+    // Agregar un nuevo tipo de faena sanitaria personalizado
+    suspend fun agregarTipoFaenaPersonalizado(nombre: String) {
+        val limpio = nombre.trim()
+        if (limpio.isBlank()) return
+        context.dataStore.edit { preferences ->
+            val actuales = preferences[CLAVE_TIPOS_FAENA] ?: emptySet()
+            preferences[CLAVE_TIPOS_FAENA] = actuales + limpio
         }
     }
 }

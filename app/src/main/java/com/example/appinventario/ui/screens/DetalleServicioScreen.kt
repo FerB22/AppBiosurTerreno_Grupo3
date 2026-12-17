@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.appinventario.model.EstadoServicio
+import com.example.appinventario.model.RolUsuario
 import com.example.appinventario.model.Servicio
 import com.example.appinventario.util.CameraUtil
 import com.example.appinventario.util.PdfInformeUtil
@@ -85,6 +86,7 @@ fun DetalleServicioScreen(
     onVolverClick: () -> Unit,
     onEstadoChange: (EstadoServicio) -> Unit = {},
     onEliminarClick: () -> Unit = {},
+    rolUsuario: RolUsuario = RolUsuario.ADMINISTRADOR,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -365,7 +367,7 @@ fun DetalleServicioScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = "Gestión de la orden",
+                            text = "Gestión de la orden (${rolUsuario.titulo})",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -377,6 +379,7 @@ fun DetalleServicioScreen(
                             EstadoServicio.entries.forEach { estadoOpcion ->
                                 FilterChip(
                                     selected = servicio.estado == estadoOpcion,
+                                    enabled = rolUsuario.puedeCambiarEstado,
                                     onClick = { onEstadoChange(estadoOpcion) },
                                     label = { Text(estadoOpcion.etiqueta, fontSize = 12.sp) }
                                 )
@@ -385,39 +388,40 @@ fun DetalleServicioScreen(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        Button(
-                            onClick = {
-                                if (generandoPdf) return@Button
-                                generandoPdf = true
-                                scope.launch {
-                                    val pdfUri = withContext(Dispatchers.IO) {
-                                        PdfInformeUtil.generarPdfYUri(context, servicio)
+                        if (rolUsuario.puedeGenerarPdf) {
+                            Button(
+                                onClick = {
+                                    if (generandoPdf) return@Button
+                                    generandoPdf = true
+                                    scope.launch {
+                                        val pdfUri = withContext(Dispatchers.IO) {
+                                            PdfInformeUtil.generarPdfYUri(context, servicio)
+                                        }
+                                        generandoPdf = false
+                                        val intent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "application/pdf"
+                                            putExtra(Intent.EXTRA_STREAM, pdfUri)
+                                            putExtra(Intent.EXTRA_SUBJECT, "Informe Biosur - ${servicio.tipoServicio.etiqueta}")
+                                            putExtra(Intent.EXTRA_TEXT, "Adjunto informe técnico PDF de la orden #${servicio.id}.")
+                                            clipData = ClipData.newRawUri("Informe PDF Biosur", pdfUri)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        context.startActivity(Intent.createChooser(intent, "Enviar informe PDF"))
                                     }
-                                    generandoPdf = false
-                                    val intent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "application/pdf"
-                                        putExtra(Intent.EXTRA_STREAM, pdfUri)
-                                        putExtra(Intent.EXTRA_SUBJECT, "Informe Biosur - ${servicio.tipoServicio.etiqueta}")
-                                        putExtra(Intent.EXTRA_TEXT, "Adjunto informe técnico PDF de la orden #${servicio.id}.")
-                                        clipData = ClipData.newRawUri("Informe PDF Biosur", pdfUri)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    }
-                                    context.startActivity(Intent.createChooser(intent, "Enviar informe PDF"))
-                                }
-                            },
-                            enabled = !generandoPdf,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(imageVector = Icons.Default.Share, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = if (generandoPdf) "Generando PDF…" else "Enviar / compartir informe PDF",
-                                fontWeight = FontWeight.SemiBold
-                            )
+                                },
+                                enabled = !generandoPdf,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(imageVector = Icons.Default.Share, contentDescription = null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = if (generandoPdf) "Generando PDF…" else "Enviar / compartir informe PDF",
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
                         }
-
-                        Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
                             text = "Destino de datos: guardado en base local (Room) y preparado para envío al servidor Biosur (ms-servicios).",
@@ -425,20 +429,28 @@ fun DetalleServicioScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        OutlinedButton(
-                            onClick = { mostrarConfirmacionEliminar = true },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error
+                        if (rolUsuario.puedeEliminarOrden) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            OutlinedButton(
+                                onClick = { mostrarConfirmacionEliminar = true },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error
+                                )
+                            ) {
+                                Icon(imageVector = Icons.Default.Delete, contentDescription = null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Eliminar orden de faena", fontWeight = FontWeight.SemiBold)
+                            }
+                        } else {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Privilegios del rol: la eliminación permanente está reservada para Administración central.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                        ) {
-                            Icon(imageVector = Icons.Default.Delete, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Eliminar orden de faena", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }

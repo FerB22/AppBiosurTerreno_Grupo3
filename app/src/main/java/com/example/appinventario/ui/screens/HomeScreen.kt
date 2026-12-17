@@ -81,14 +81,22 @@ fun HomeScreen(
     onNuevoServicioClick: () -> Unit,
     clima: ClimaUiState = ClimaUiState.Cargando,
     onReintentarClima: () -> Unit = {},
+    tiposPersonalizados: List<String> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     var filtroSeleccionado by remember { mutableStateOf<TipoServicio?>(null) }
+    var filtroPersonalizado by remember { mutableStateOf<String?>(null) }
     var textoBusqueda by remember { mutableStateOf("") }
 
-    val serviciosFiltrados = remember(servicios, filtroSeleccionado, textoBusqueda) {
+    val serviciosFiltrados = remember(servicios, filtroSeleccionado, filtroPersonalizado, textoBusqueda) {
         servicios.filter { servicio ->
-            val coincideTipo = filtroSeleccionado == null || servicio.tipoServicio == filtroSeleccionado
+            val coincideTipo = when {
+                filtroPersonalizado != null ->
+                    servicio.descripcion.contains("[Tipo: $filtroPersonalizado]", ignoreCase = true)
+                filtroSeleccionado != null ->
+                    servicio.tipoServicio == filtroSeleccionado
+                else -> true
+            }
             val consulta = textoBusqueda.trim()
             val coincideTexto = consulta.isBlank() ||
                 servicio.descripcion.contains(consulta, ignoreCase = true) ||
@@ -197,8 +205,11 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FilterChip(
-                    selected = filtroSeleccionado == null,
-                    onClick = { filtroSeleccionado = null },
+                    selected = filtroSeleccionado == null && filtroPersonalizado == null,
+                    onClick = {
+                        filtroSeleccionado = null
+                        filtroPersonalizado = null
+                    },
                     label = { Text("Todas") },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = MaterialTheme.colorScheme.primary,
@@ -210,14 +221,15 @@ fun HomeScreen(
                         borderColor = MaterialTheme.colorScheme.outline,
                         selectedBorderColor = MaterialTheme.colorScheme.primary,
                         enabled = true,
-                        selected = filtroSeleccionado == null
+                        selected = filtroSeleccionado == null && filtroPersonalizado == null
                     )
                 )
                 TipoServicio.entries.forEach { tipo ->
-                    val isSelected = filtroSeleccionado == tipo
+                    val isSelected = filtroSeleccionado == tipo && filtroPersonalizado == null
                     FilterChip(
                         selected = isSelected,
                         onClick = {
+                            filtroPersonalizado = null
                             filtroSeleccionado = if (isSelected) null else tipo
                         },
                         label = { Text(tipo.etiqueta, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -230,6 +242,29 @@ fun HomeScreen(
                         border = FilterChipDefaults.filterChipBorder(
                             borderColor = MaterialTheme.colorScheme.outline,
                             selectedBorderColor = MaterialTheme.colorScheme.primary,
+                            enabled = true,
+                            selected = isSelected
+                        )
+                    )
+                }
+                tiposPersonalizados.forEach { tipoCustom ->
+                    val isSelected = filtroPersonalizado == tipoCustom
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = {
+                            filtroSeleccionado = null
+                            filtroPersonalizado = if (isSelected) null else tipoCustom
+                        },
+                        label = { Text(tipoCustom, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFF16A34A),
+                            selectedLabelColor = Color.White,
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            labelColor = MaterialTheme.colorScheme.onSurface
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            borderColor = Color(0xFF16A34A),
+                            selectedBorderColor = Color(0xFF16A34A),
                             enabled = true,
                             selected = isSelected
                         )

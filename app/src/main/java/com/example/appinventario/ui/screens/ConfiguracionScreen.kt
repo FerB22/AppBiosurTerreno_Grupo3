@@ -50,7 +50,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.appinventario.model.ModoTema
 import com.example.appinventario.model.Usuario
 import kotlinx.coroutines.launch
@@ -67,10 +66,11 @@ fun ConfiguracionScreen(
     modoTemaActual: ModoTema,
     onModoTemaChange: (ModoTema) -> Unit,
     onSupervisorGuardado: (String) -> Unit,
+    onEditarPerfil: () -> Unit = {},
     onCerrarSesion: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var supervisor by remember { mutableStateOf(supervisorInicial) }
+    var supervisor by remember(supervisorInicial) { mutableStateOf(supervisorInicial) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
@@ -164,6 +164,20 @@ fun ConfiguracionScreen(
                                 text = usuarioActivo.rol.descripcion,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+                        OutlinedButton(
+                            onClick = onEditarPerfil,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                        ) {
+                            Text(
+                                text = "Editar mi perfil",
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
