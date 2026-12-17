@@ -19,9 +19,9 @@ object RetrofitClient {
 
     private val esEmulador: Boolean =
         Build.FINGERPRINT.startsWith("generic") ||
-            Build.FINGERPRINT.contains("emulator", ignoreCase = true) ||
-            Build.MODEL.contains("Emulator", ignoreCase = true) ||
-            Build.MODEL.contains("Android SDK built for", ignoreCase = true)
+                Build.FINGERPRINT.contains("emulator", ignoreCase = true) ||
+                Build.MODEL.contains("Emulator", ignoreCase = true) ||
+                Build.MODEL.contains("Android SDK built for", ignoreCase = true)
 
     private val hostLocal: String = if (esEmulador) "10.0.2.2" else "localhost"
 

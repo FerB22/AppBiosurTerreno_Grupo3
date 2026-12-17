@@ -13,8 +13,6 @@ sealed class ValidacionCredencialesResult {
 /**
  * Validador de seguridad que aplica estrictamente el principio de denegación por defecto (Default Deny)
  * y asignación por menor privilegio (Least Privilege).
- *
- * Ninguna cuenta es admitida salvo que pertenezca explícitamente a los dos dominios institucionales autorizados.
  */
 object AuthSecurityValidator {
 
@@ -27,12 +25,8 @@ object AuthSecurityValidator {
     )
 
     private val REGEX_PARTE_LOCAL = Regex("^[a-zA-Z0-9._%+-]+$")
+    private val REGEX_TELEFONO = Regex("^[+0-9\\s()-]{7,20}$")
 
-    /**
-     * Valida el correo institucional bajo el principio de denegación por defecto.
-     * Retorna [ValidacionCredencialesResult.Exitoso] solo si el formato es riguroso y el dominio
-     * se encuentra en la lista blanca; en cualquier otro caso deniega el acceso.
-     */
     fun validarEmail(emailRaw: String): ValidacionCredencialesResult {
         if (emailRaw.isBlank()) {
             return ValidacionCredencialesResult.Denegado("El correo institucional no puede estar en blanco.")
@@ -56,14 +50,12 @@ object AuthSecurityValidator {
             return ValidacionCredencialesResult.Denegado("El nombre de usuario contiene caracteres no permitidos antes de la '@'.")
         }
 
-        // Aplicación estricta de Denegación por Defecto (Default Deny)
         if (dominio !in DOMINIOS_PERMITIDOS) {
             return ValidacionCredencialesResult.Denegado(
                 "Acceso denegado por defecto: el dominio institucional '@$dominio' no está autorizado. Ingrese una cuenta @biosur.cl o @administracion.biosur.cl."
             )
         }
 
-        // Asignación de rol por Menor Privilegio (Least Privilege)
         val rolAsignado = when (dominio) {
             "operario.biosur.cl" -> RolUsuario.OPERARIO_TERRENO
             "biosur.cl" -> RolUsuario.SUPERVISOR_TERRENO
@@ -75,9 +67,6 @@ object AuthSecurityValidator {
         return ValidacionCredencialesResult.Exitoso(emailLimpio, rolAsignado)
     }
 
-    /**
-     * Valida la contraseña requerida para el inicio de sesión.
-     */
     fun validarPassword(password: String): String? {
         if (password.isBlank()) {
             return "La contraseña no puede estar en blanco."
@@ -88,9 +77,63 @@ object AuthSecurityValidator {
         return null
     }
 
-    /**
-     * Obtiene un nombre legible para el usuario a partir del prefijo de su correo institucional.
-     */
+    /** Política estricta usada en registro y restablecimiento de contraseña (alineada con ms-usuarios). */
+    fun validarPasswordSegura(password: String): String? {
+        if (password.isBlank()) {
+            return "La contraseña es obligatoria."
+        }
+        if (password.length < 8) {
+            return "Debe tener al menos 8 caracteres."
+        }
+        val tieneMayuscula = password.any { it.isUpperCase() }
+        val tieneMinuscula = password.any { it.isLowerCase() }
+        val tieneDigito = password.any { it.isDigit() }
+        if (!tieneMayuscula || !tieneMinuscula || !tieneDigito) {
+            return "Debe incluir al menos una mayúscula, una minúscula y un número."
+        }
+        return null
+    }
+
+    fun validarConfirmacionPassword(password: String, confirmacion: String): String? {
+        if (confirmacion.isBlank()) {
+            return "Debe confirmar la contraseña."
+        }
+        if (password != confirmacion) {
+            return "Las contraseñas no coinciden."
+        }
+        return null
+    }
+
+    fun validarNombreCompleto(nombre: String): String? {
+        val limpio = nombre.trim()
+        if (limpio.isBlank()) {
+            return "El nombre completo es obligatorio."
+        }
+        if (limpio.length < 3) {
+            return "El nombre debe tener al menos 3 caracteres."
+        }
+        if (limpio.length > 100) {
+            return "El nombre no puede superar los 100 caracteres."
+        }
+        return null
+    }
+
+    fun validarTelefonoOpcional(telefono: String): String? {
+        val limpio = telefono.trim()
+        if (limpio.isBlank()) return null
+        if (!REGEX_TELEFONO.matches(limpio)) {
+            return "Formato de teléfono inválido (ej: +56 9 8123 4567)."
+        }
+        return null
+    }
+
+    fun validarRolParaDominio(rolSolicitado: RolUsuario, rolPorDominio: RolUsuario): String? {
+        if (rolSolicitado.nivelPrivilegio > rolPorDominio.nivelPrivilegio) {
+            return "El rol ${rolSolicitado.titulo} requiere un correo @${rolSolicitado.dominioAutorizado}."
+        }
+        return null
+    }
+
     fun inferirNombreDesdeEmail(email: String): String {
         val parteLocal = email.trim().substringBefore("@")
         if (parteLocal.isBlank()) return "Usuario Biosur"
